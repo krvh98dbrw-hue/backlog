@@ -78,16 +78,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let G=[],key='',view='backlog',mode='table',filt='all',sf='all';
 try{G=JSON.parse(localStorage.getItem('bl')||'[]');key=localStorage.getItem('rk')||''}catch(e){}
 const ST={playing:'In corso',backlog:'Da iniziare',finished:'Finito',dropped:'Abbandonato'};
-const isPS=g=>g.platform!=='Switch';
+const isPS=g=>g.platform==='PS4'||g.platform==='PS5';
+let ry='';const fm=n=>Math.round(n*10)/10;
 const save=()=>{try{localStorage.setItem('bl',JSON.stringify(G))}catch(e){}render()};
 const byId=id=>G.find(g=>g.id===id);
 const cover=g=>g.cover?`<img src="${esc(g.cover)}" alt="" loading="lazy">`:`<div class="nc">${esc(g.title)}</div>`;
 
 function render(){
-  $('#nav').innerHTML=[['backlog','Backlog'],['wishlist','Wishlist'],['all','Collezione']].map(([v,l])=>`<button class="${view===v?'on':''}" onclick="view='${v}';render()">${l}</button>`).join('');
+  $('#nav').innerHTML=[['backlog','Backlog'],['wishlist','Wishlist'],['all','Collezione'],['recap','Recap']].map(([v,l])=>`<button class="${view===v?'on':''}" onclick="view='${v}';render()">${l}</button>`).join('');
   const own=G.filter(g=>g.list==='backlog');
   let h='';
-  if(view!=='wishlist'){
+  if(view==='backlog'||view==='all'){
     const n=own.length,c=s=>own.filter(g=>g.status===s).length,pc=n?Math.round(c('finished')/n*100):0;
     h+=`<div class="stats"><div><div class="big">${pc}%</div><div class="dim">backlog completato</div></div>
     <div style="flex:1;min-width:220px"><div class="bar"><i style="width:${pc}%"></i></div>
@@ -99,7 +100,7 @@ function render(){
     <select onchange="sf=this.value;render()"><option value="all">Tutti gli stati</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${sf===k?'selected':''}>${v}</option>`).join('')}</select></div>`;
     const l=own.filter(g=>sf==='all'||g.status===sf);
     h+=!l.length?'<div class="empty">Nessun gioco. Usa “+ Aggiungi gioco”.</div>':mode==='cover'?grid(l,true):table(l);
-  }else if(view==='wishlist'){
+  }else if(view==='recap'){h+=recap()}else if(view==='wishlist'){
     const l=G.filter(g=>g.list==='wishlist');
     h+=!l.length?'<div class="empty">La wishlist è vuota.</div>':grid(l,false);
   }else{
@@ -141,18 +142,37 @@ function askStars(id){
 }
 function det(id){
   const g=byId(id);
+  const ys=g.years||{},sum=Object.values(ys).reduce((a,b)=>a+b,0),rest=Math.max(0,fm((g.hours||0)-sum));
+  const yh=`<h2 style="margin-top:16px">Ore per anno</h2>`+Object.keys(ys).sort().reverse().map(y=>`<div class="dl"><span>${y}</span><input type="number" min="0" step="0.5" value="${ys[y]}" style="width:80px" onchange="yrSet('${id}','${y}',this.value)"> h<button onclick="yrDel('${id}','${y}')" aria-label="Elimina anno">✕</button></div>`).join('')+(rest>0?`<div class="dim" style="padding:5px 0">${rest} h su ${g.hours} totali non assegnate a un anno</div>`:'')+`<div class="row" style="margin-top:10px"><input id="yy" type="number" min="2000" max="2100" value="${new Date().getFullYear()}" style="width:80px"><input id="yo" type="number" min="0" step="0.5" placeholder="ore" value="${rest||''}" style="width:80px"><button onclick="yrAdd('${id}')">Aggiungi anno</button></div>`;
   modal(`<h2>${esc(g.title)}</h2>
   <div class="row"><input id="dt" value="${esc(g.title)}" style="flex:1" onchange="upd('${id}','title',this.value)">
-  <select onchange="upd('${id}','platform',this.value);det('${id}')">${['PS5','PS4','Switch'].map(p=>`<option ${g.platform===p?'selected':''}>${p}</option>`).join('')}</select></div>
+  <select onchange="upd('${id}','platform',this.value);det('${id}')">${['PS5','PS4','Switch','PC'].map(p=>`<option ${g.platform===p?'selected':''}>${p}</option>`).join('')}</select></div>
   <div class="row"><input placeholder="URL copertina" value="${esc(g.cover)}" style="flex:1" onchange="upd('${id}','cover',this.value)"></div>
   <div class="row"><a class="dim" target="_blank" rel="noopener" href="https://howlongtobeat.com/?q=${encodeURIComponent(g.title)}">Cerca su HowLongToBeat</a></div>
   ${g.list==='wishlist'?`<div class="row"><button class="p" onclick="upd('${id}','list','backlog');closeM()">Sposta nel backlog</button></div>`:''}
+  ${yh}
   <h2 style="margin-top:16px">DLC</h2>
   ${g.dlc.map((d,i)=>`<div class="dl"><span>${esc(d.n)}</span><label><input type="checkbox" ${d.owned?'checked':''} onchange="dlc('${id}',${i},'owned',this.checked)"> posseduto</label><label><input type="checkbox" ${d.played?'checked':''} onchange="dlc('${id}',${i},'played',this.checked)"> giocato</label><button onclick="dlcDel('${id}',${i})" aria-label="Elimina">✕</button></div>`).join('')||'<div class="dim">Nessun DLC aggiunto.</div>'}
   <div class="row" style="margin-top:10px"><input id="dn" placeholder="Nome DLC" style="flex:1"><button onclick="dlcAdd('${id}')">Aggiungi DLC</button></div>
   <div class="row" style="justify-content:space-between;margin-top:16px"><button style="color:var(--rd)" onclick="if(confirm('Eliminare questo gioco?')){G=G.filter(x=>x.id!=='${id}');closeM();save()}">Elimina gioco</button><button class="p" onclick="closeM()">Chiudi</button></div>`);
 }
 function delG(id){const g=byId(id);if(confirm('Eliminare "'+g.title+'"?')){G=G.filter(x=>x.id!==id);closeM();save()}}
+function fixH(g){const t=Object.values(g.years).reduce((a,b)=>a+b,0);if(t>(g.hours||0))g.hours=fm(t)}
+function yrAdd(id){const g=byId(id),y=$('#yy').value,h=+$('#yo').value;if(!y||!(h>0))return;g.years=g.years||{};g.years[y]=fm((g.years[y]||0)+h);fixH(g);save();det(id)}
+function yrSet(id,y,v){const g=byId(id);v=+v;if(v>0){g.years[y]=v;fixH(g)}else delete g.years[y];save();det(id)}
+function yrDel(id,y){delete byId(id).years[y];save();det(id)}
+function recap(){
+  const own=G.filter(g=>g.list==='backlog'&&g.years);
+  const ys=[...new Set(own.flatMap(g=>Object.keys(g.years).filter(y=>g.years[y]>0)))].sort().reverse();
+  if(!ys.length)return '<div class="empty">Nessuna ora per anno. Apri un gioco e aggiungi le ore giocate in un anno.</div>';
+  if(!ys.includes(ry))ry=ys[0];
+  const l=own.filter(g=>g.years[ry]>0).sort((a,b)=>b.years[ry]-a.years[ry]),pf={};
+  const tot=l.reduce((a,g)=>a+g.years[ry],0);l.forEach(g=>pf[g.platform]=(pf[g.platform]||0)+g.years[ry]);
+  return `<div class="tools">${ys.map(y=>`<button class="${y===ry?'on':''}" onclick="ry='${y}';render()">${y}</button>`).join('')}</div>
+  <div class="stats"><div><div class="big">${fm(tot)} h</div><div class="dim">giocate nel ${ry} su ${l.length} giochi</div></div>
+  <div class="cnt">${['PS5','PS4','Switch','PC'].filter(p=>pf[p]).map(p=>`<span>${p} <b>${fm(pf[p])} h</b></span>`).join('')}</div></div>
+  <div class="grid">${l.map(g=>`<div class="card" onclick="det('${g.id}')">${cover(g)}${g.plat?'<span class="badge">🏆</span>':''}<span class="st">${fm(g.years[ry])} h</span><div class="t">${esc(g.title)}<div class="dim">${g.platform}</div></div></div>`).join('')}</div>`;
+}
 function dlc(id,i,k,v){byId(id).dlc[i][k]=v;save()}
 function dlcDel(id,i){byId(id).dlc.splice(i,1);save();det(id)}
 function dlcAdd(id){const n=$('#dn').value.trim();if(!n)return;byId(id).dlc.push({n,owned:true,played:false});save();det(id)}
@@ -160,7 +180,7 @@ function dlcAdd(id){const n=$('#dn').value.trim();if(!n)return;byId(id).dlc.push
 let plat='PS5',dest='backlog';
 function addM(){
   modal(`<h2>Aggiungi gioco</h2>
-  <div class="row"><select id="ap" onchange="plat=this.value">${['PS5','PS4','Switch'].map(p=>`<option ${plat===p?'selected':''}>${p}</option>`).join('')}</select>
+  <div class="row"><select id="ap" onchange="plat=this.value">${['PS5','PS4','Switch','PC'].map(p=>`<option ${plat===p?'selected':''}>${p}</option>`).join('')}</select>
   <select id="ad" onchange="dest=this.value"><option value="backlog" ${dest==='backlog'?'selected':''}>Nel backlog</option><option value="wishlist" ${dest==='wishlist'?'selected':''}>In wishlist</option></select></div>
   <div class="row"><input id="aq" placeholder="Titolo del gioco" style="flex:1" onkeydown="if(event.key==='Enter')srch()"><button class="p" onclick="srch()">Cerca</button></div>
   <div id="ar"></div>
@@ -173,13 +193,13 @@ async function srch(){
   if(!key){$('#ar').innerHTML='<p class="dim">Serve una chiave API gratuita di RAWG: inseriscila in Impostazioni.</p>';return}
   $('#ar').innerHTML='<p class="dim">Cerco…</p>';
   try{
-    const r=await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(q)}&platforms=187,18,7&page_size=8`);
+    const r=await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(q)}&platforms=187,18,7,4&page_size=8`);
     if(!r.ok)throw new Error(r.status);
     RES=(await r.json()).results||[];
     $('#ar').innerHTML=RES.length?RES.map((x,i)=>`<div class="res" onclick="pick(${i})"><img src="${esc(x.background_image||'')}" alt=""><div><b>${esc(x.name)}</b><div class="dim">${x.released?x.released.slice(0,4):''}${x.playtime?` · ~${x.playtime} h`:''}</div></div></div>`).join(''):'<p class="dim">Nessun risultato. Prova un altro titolo o aggiungilo a mano.</p>';
   }catch(e){$('#ar').innerHTML='<p style="color:var(--rd)">Ricerca non riuscita. Controlla la chiave API in Impostazioni.</p>'}
 }
-function mk(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),title:'',cover:'',platform:plat,list:dest,status:'backlog',start:'',storyEnd:'',end:'',pct:null,hours:null,hltb:null,plat:false,stars:0,dlc:[]},o)}
+function mk(o){return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),title:'',cover:'',platform:plat,list:dest,status:'backlog',start:'',storyEnd:'',end:'',pct:null,hours:null,hltb:null,plat:false,stars:0,dlc:[],years:{}},o)}
 function pick(i){const x=RES[i];G.push(mk({title:x.name,cover:x.background_image||'',hltb:x.playtime||null}));closeM();save()}
 function manual(){const t=$('#aq').value.trim();if(!t)return;G.push(mk({title:t}));closeM();save()}
 
