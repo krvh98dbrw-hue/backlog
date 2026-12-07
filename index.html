@@ -79,7 +79,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let G=[],key='',view='backlog',mode='table',filt='all',sf='all';
 try{G=JSON.parse(localStorage.getItem('bl')||'[]');key=localStorage.getItem('rk')||''}catch(e){}
-const ST={playing:'In corso',backlog:'Da iniziare',finished:'Finito',dropped:'Abbandonato'};
+const ST={playing:'In corso',backlog:'Da iniziare',finished:'Finito',dropped:'Abbandonato',endless:'Infinito'};
 // Per aggiungere una nuova console basta inserirla qui (c = console della famiglia, rawg = id RAWG opzionale)
 const PLAT=[{f:'Nintendo',c:['Switch','Switch 2']},{f:'PlayStation',c:['PS4','PS5']},{f:'PC',c:['PC']}];
 const RID={PS5:187,PS4:18,Switch:7,PC:4};
@@ -107,10 +107,10 @@ function render(){
   const own=G.filter(g=>g.list==='backlog'),showPl=fam==='all'||fam==='PlayStation';
   let h='';
   if(view==='backlog'||view==='all'){
-    const fo=pfl(own),n=fo.length,c=s=>fo.filter(g=>g.status===s).length,pc=n?Math.round(c('finished')/n*100):0;
+    const fo=pfl(own),n=fo.length,c=s=>fo.filter(g=>g.status===s).length,bd=n-c('dropped')-c('endless'),pc=bd?Math.round(c('finished')/bd*100):0;
     h+=`<div class="stats"><div><div class="big">${pc}%</div><div class="dim">backlog completato</div></div>
     <div style="flex:1;min-width:220px"><div class="bar"><i style="width:${pc}%"></i></div>
-    <div class="cnt"><span><b>${c('finished')}</b> completati</span><span><b>${c('playing')}</b> in corso</span><span><b>${c('backlog')}</b> da iniziare</span><span><b>${c('dropped')}</b> abbandonati</span><span><b>${n}</b> totali</span></div></div>
+    <div class="cnt"><span><b>${c('finished')}</b> completati</span><span><b>${c('playing')}</b> in corso</span><span><b>${c('backlog')}</b> da iniziare</span><span><b>${c('dropped')}</b> abbandonati</span><span><b>${c('endless')}</b> infiniti</span><span><b>${n}</b> totali</span></div></div>
     ${showPl?`<div><div class="big">🏆 ${fo.filter(g=>g.plat).length}</div><div class="dim">platini</div></div>`:''}</div>`;
   }
   if(view==='backlog'){
