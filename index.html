@@ -60,6 +60,8 @@ td input[type=date]{width:128px}
 .res img{width:40px;height:54px;object-fit:cover;border-radius:4px;background:var(--ln)}
 .dl{display:flex;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--ln)}
 .dl span{flex:1}
+.mb h2{margin-top:0}
+h3{margin:22px 0 10px;font-size:14px;color:var(--mu)}
 .empty{text-align:center;color:var(--mu);padding:40px}
 </style>
 </head>
@@ -78,7 +80,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let G=[],key='',view='backlog',mode='table',filt='all',sf='all';
 try{G=JSON.parse(localStorage.getItem('bl')||'[]');key=localStorage.getItem('rk')||''}catch(e){}
 const ST={playing:'In corso',backlog:'Da iniziare',finished:'Finito',dropped:'Abbandonato'};
-const isPS=g=>g.platform==='PS4'||g.platform==='PS5';
+// Per aggiungere una nuova console basta inserirla qui (c = console della famiglia, rawg = id RAWG opzionale)
+const PLAT=[{f:'Nintendo',c:['Switch','Switch 2']},{f:'PlayStation',c:['PS4','PS5']},{f:'PC',c:['PC']}];
+const RID={PS5:187,PS4:18,Switch:7,PC:4};
+const ALLP=PLAT.flatMap(x=>x.c);
+const famOf=p=>(PLAT.find(x=>x.c.includes(p))||{}).f;
+const isPS=g=>famOf(g.platform)==='PlayStation';
+let fam='all',sel=[];
+const pfl=l=>l.filter(g=>fam==='all'||(famOf(g.platform)===fam&&(!sel.length||sel.includes(g.platform))));
+const togSel=c=>{sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel,c];render()};
+const pbar=()=>{const cs=(PLAT.find(x=>x.f===fam)||{c:[]}).c;return `<div class="tools"><button class="${fam==='all'?'on':''}" onclick="fam='all';sel=[];render()">Tutto</button>${PLAT.map(x=>`<button class="${fam===x.f?'on':''}" onclick="fam='${x.f}';sel=[];render()">${x.f}</button>`).join('')}${cs.length>1?`<span class="dim" style="margin-left:10px">Console:</span>${cs.map(c=>`<button class="${sel.includes(c)?'on':''}" onclick="togSel('${c}')">${c}</button>`).join('')}`:''}</div>`};
+const wl=l=>[...ALLP,...new Set(l.map(g=>g.platform).filter(p=>!ALLP.includes(p)))].map(p=>{const x=l.filter(g=>g.platform===p);return x.length?`<h3>${esc(p)} · ${x.length}</h3>`+grid(x,false):''}).join('');
 let ry='',sd='desc';
 const ld=g=>g.end||g.storyEnd||g.start||'';
 const finY=g=>g.status==='finished'?ld(g).slice(0,4):'';
@@ -102,16 +114,16 @@ function render(){
     <div><div class="big">🏆 ${own.filter(g=>g.plat).length}</div><div class="dim">platini</div></div></div>`;
   }
   if(view==='backlog'){
-    h+=`<div class="tools"><button class="${mode==='table'?'on':''}" onclick="mode='table';render()">Tabella</button><button class="${mode==='cover'?'on':''}" onclick="mode='cover';render()">Solo copertine</button>
+    h+=pbar()+`<div class="tools"><button class="${mode==='table'?'on':''}" onclick="mode='table';render()">Tabella</button><button class="${mode==='cover'?'on':''}" onclick="mode='cover';render()">Solo copertine</button>
     <select onchange="sf=this.value;render()"><option value="all">Tutti gli stati</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${sf===k?'selected':''}>${v}</option>`).join('')}</select>${sdBtn()}</div>`;
-    const l=srt(own.filter(g=>sf==='all'||g.status===sf));
+    const l=srt(pfl(own.filter(g=>sf==='all'||g.status===sf)));
     h+=!l.length?'<div class="empty">Nessun gioco. Usa “+ Aggiungi gioco”.</div>':mode==='cover'?grid(l,true):table(l);
   }else if(view==='recap'){h+=recap()}else if(view==='wishlist'){
-    const l=G.filter(g=>g.list==='wishlist');
-    h+=!l.length?'<div class="empty">La wishlist è vuota.</div>':grid(l,false);
+    const l=pfl(G.filter(g=>g.list==='wishlist'));
+    h+=pbar()+(!l.length?'<div class="empty">Nessun gioco in wishlist per questo filtro.</div>':wl(l));
   }else{
-    h+=`<div class="tools">${[['all','Tutti'],['plat','Platini'],['100','100%']].map(([k,l])=>`<button class="${filt===k?'on':''}" onclick="filt='${k}';render()">${l}</button>`).join('')}</div>`;
-    const l=srt(own.filter(g=>filt==='all'||(filt==='plat'&&g.plat)||(filt==='100'&&+g.pct===100)));
+    h+=pbar()+`<div class="tools">${[['all','Tutti'],['plat','Platini'],['100','100%']].map(([k,l])=>`<button class="${filt===k?'on':''}" onclick="filt='${k}';render()">${l}</button>`).join('')}</div>`;
+    const l=srt(pfl(own.filter(g=>filt==='all'||(filt==='plat'&&g.plat)||(filt==='100'&&+g.pct===100))));
     h+=l.length?grid(l,true):'<div class="empty">Nessun gioco con questo filtro.</div>';
   }
   $('#app').innerHTML=h;
@@ -152,7 +164,7 @@ function det(id){
   const yh=`<h2 style="margin-top:16px">Ore per anno</h2>`+Object.keys(ys).sort().reverse().map(y=>`<div class="dl"><span>${y}</span><input type="number" min="0" step="0.5" value="${ys[y]}" style="width:80px" onchange="yrSet('${id}','${y}',this.value)"> h<button onclick="yrDel('${id}','${y}')" aria-label="Elimina anno">✕</button></div>`).join('')+(rest>0?`<div class="dim" style="padding:5px 0">${rest} h su ${g.hours} totali non assegnate a un anno</div>`:'')+`<div class="row" style="margin-top:10px"><input id="yy" type="number" min="2000" max="2100" value="${new Date().getFullYear()}" style="width:80px"><input id="yo" type="number" min="0" step="0.5" placeholder="ore" value="${rest||''}" style="width:80px"><button onclick="yrAdd('${id}')">Aggiungi anno</button></div>`;
   modal(`<h2>${esc(g.title)}</h2>
   <div class="row"><input id="dt" value="${esc(g.title)}" style="flex:1" onchange="upd('${id}','title',this.value)">
-  <select onchange="upd('${id}','platform',this.value);det('${id}')">${['PS5','PS4','Switch','PC'].map(p=>`<option ${g.platform===p?'selected':''}>${p}</option>`).join('')}</select></div>
+  <select onchange="upd('${id}','platform',this.value);det('${id}')">${ALLP.map(p=>`<option ${g.platform===p?'selected':''}>${p}</option>`).join('')}</select></div>
   <div class="row"><input placeholder="URL copertina" value="${esc(g.cover)}" style="flex:1" onchange="upd('${id}','cover',this.value)"></div>
   <div class="row"><a class="dim" target="_blank" rel="noopener" href="https://howlongtobeat.com/?q=${encodeURIComponent(g.title)}">Cerca su HowLongToBeat</a></div>
   ${g.plat?`<div class="row">Anno del platino <input type="number" min="2000" max="2100" style="width:80px" value="${g.platY||ld(g).slice(0,4)}" onchange="upd('${id}','platY',this.value)"></div>`:''}
@@ -178,7 +190,7 @@ function recap(){
   const tot=l.reduce((a,g)=>a+g.years[ry],0);l.forEach(g=>pf[g.platform]=(pf[g.platform]||0)+g.years[ry]);
   return `<div class="tools">${ys.map(y=>`<button class="${y===ry?'on':''}" onclick="ry='${y}';render()">${y}</button>`).join('')}${sdBtn()}</div>
   <div class="stats"><div><div class="big">${fm(tot)} h</div><div class="dim">giocate nel ${ry} su ${l.length} giochi</div></div>
-  <div class="cnt"><span><b>${fin}</b> finiti</span><span><b>🏆 ${pl}</b> platini</span>${['PS5','PS4','Switch','PC'].filter(p=>pf[p]).map(p=>`<span>${p} <b>${fm(pf[p])} h</b></span>`).join('')}</div></div>
+  <div class="cnt"><span><b>${fin}</b> finiti</span><span><b>🏆 ${pl}</b> platini</span>${ALLP.filter(p=>pf[p]).map(p=>`<span>${p} <b>${fm(pf[p])} h</b></span>`).join('')}</div></div>
   <div class="grid">${l.map(g=>`<div class="card" onclick="det('${g.id}')">${cover(g)}${g.plat?'<span class="badge">🏆</span>':''}<span class="st">${fm(g.years[ry])} h</span><div class="t">${esc(g.title)}<div class="dim">${g.platform}${ld(g)?' · '+ld(g).split('-').reverse().join('/'):''}</div></div></div>`).join('')}</div>`;
 }
 function dlc(id,i,k,v){byId(id).dlc[i][k]=v;save()}
@@ -188,9 +200,10 @@ function dlcAdd(id){const n=$('#dn').value.trim();if(!n)return;byId(id).dlc.push
 let plat='PS5',dest='backlog';
 function addM(){
   modal(`<h2>Aggiungi gioco</h2>
-  <div class="row"><select id="ap" onchange="plat=this.value">${['PS5','PS4','Switch','PC'].map(p=>`<option ${plat===p?'selected':''}>${p}</option>`).join('')}</select>
+  <div class="row"><select id="ap" onchange="plat=this.value">${ALLP.map(p=>`<option ${plat===p?'selected':''}>${p}</option>`).join('')}</select>
   <select id="ad" onchange="dest=this.value"><option value="backlog" ${dest==='backlog'?'selected':''}>Nel backlog</option><option value="wishlist" ${dest==='wishlist'?'selected':''}>In wishlist</option></select></div>
   <div class="row"><input id="aq" placeholder="Titolo del gioco" style="flex:1" onkeydown="if(event.key==='Enter')srch()"><button class="p" onclick="srch()">Cerca</button></div>
+  <div class="dim" style="margin-bottom:8px">La ricerca è limitata alla piattaforma scelta (per Switch 2 non c'è limite).</div>
   <div id="ar"></div>
   <div class="row"><button onclick="manual()">Aggiungi a mano con questo titolo</button><button onclick="closeM()">Chiudi</button></div>`);
   $('#aq').focus();
@@ -201,7 +214,7 @@ async function srch(){
   if(!key){$('#ar').innerHTML='<p class="dim">Serve una chiave API gratuita di RAWG: inseriscila in Impostazioni.</p>';return}
   $('#ar').innerHTML='<p class="dim">Cerco…</p>';
   try{
-    const r=await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(q)}&platforms=187,18,7,4&page_size=8`);
+    const r=await fetch(`https://api.rawg.io/api/games?key=${encodeURIComponent(key)}&search=${encodeURIComponent(q)}${RID[plat]?'&platforms='+RID[plat]:''}&page_size=8`);
     if(!r.ok)throw new Error(r.status);
     RES=(await r.json()).results||[];
     $('#ar').innerHTML=RES.length?RES.map((x,i)=>`<div class="res" onclick="pick(${i})"><img src="${esc(x.background_image||'')}" alt=""><div><b>${esc(x.name)}</b><div class="dim">${x.released?x.released.slice(0,4):''}${x.playtime?` · ~${x.playtime} h`:''}</div></div></div>`).join(''):'<p class="dim">Nessun risultato. Prova un altro titolo o aggiungilo a mano.</p>';
