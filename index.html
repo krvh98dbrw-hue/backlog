@@ -104,14 +104,14 @@ const cover=g=>g.cover?`<img src="${esc(g.cover)}" alt="" loading="lazy">`:`<div
 
 function render(){
   $('#nav').innerHTML=[['backlog','Backlog'],['wishlist','Wishlist'],['all','Collezione'],['recap','Recap']].map(([v,l])=>`<button class="${view===v?'on':''}" onclick="view='${v}';render()">${l}</button>`).join('');
-  const own=G.filter(g=>g.list==='backlog');
+  const own=G.filter(g=>g.list==='backlog'),showPl=fam==='all'||fam==='PlayStation';
   let h='';
   if(view==='backlog'||view==='all'){
-    const n=own.length,c=s=>own.filter(g=>g.status===s).length,pc=n?Math.round(c('finished')/n*100):0;
+    const fo=pfl(own),n=fo.length,c=s=>fo.filter(g=>g.status===s).length,pc=n?Math.round(c('finished')/n*100):0;
     h+=`<div class="stats"><div><div class="big">${pc}%</div><div class="dim">backlog completato</div></div>
     <div style="flex:1;min-width:220px"><div class="bar"><i style="width:${pc}%"></i></div>
     <div class="cnt"><span><b>${c('finished')}</b> completati</span><span><b>${c('playing')}</b> in corso</span><span><b>${c('backlog')}</b> da iniziare</span><span><b>${c('dropped')}</b> abbandonati</span><span><b>${n}</b> totali</span></div></div>
-    <div><div class="big">🏆 ${own.filter(g=>g.plat).length}</div><div class="dim">platini</div></div></div>`;
+    ${showPl?`<div><div class="big">🏆 ${fo.filter(g=>g.plat).length}</div><div class="dim">platini</div></div>`:''}</div>`;
   }
   if(view==='backlog'){
     h+=pbar()+`<div class="tools"><button class="${mode==='table'?'on':''}" onclick="mode='table';render()">Tabella</button><button class="${mode==='cover'?'on':''}" onclick="mode='cover';render()">Solo copertine</button>
@@ -122,7 +122,8 @@ function render(){
     const l=pfl(G.filter(g=>g.list==='wishlist'));
     h+=pbar()+(!l.length?'<div class="empty">Nessun gioco in wishlist per questo filtro.</div>':wl(l));
   }else{
-    h+=pbar()+`<div class="tools">${[['all','Tutti'],['plat','Platini'],['100','100%']].map(([k,l])=>`<button class="${filt===k?'on':''}" onclick="filt='${k}';render()">${l}</button>`).join('')}</div>`;
+    if(!showPl)filt='all';
+    h+=pbar()+`<div class="tools">${[['all','Tutti'],['plat','Platini'],['100','100%']].filter(x=>x[0]==='all'||showPl).map(([k,l])=>`<button class="${filt===k?'on':''}" onclick="filt='${k}';render()">${l}</button>`).join('')}</div>`;
     const l=srt(pfl(own.filter(g=>filt==='all'||(filt==='plat'&&g.plat)||(filt==='100'&&+g.pct===100))));
     h+=l.length?grid(l,true):'<div class="empty">Nessun gioco con questo filtro.</div>';
   }
